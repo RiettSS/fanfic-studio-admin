@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Fanfic Studio — Админка</title>
+<style>
+  :root {
+    --bg: #0f0e13;
+    --panel: #17161d;
+    --panel-2: #1e1c26;
+    --line: #2b2934;
+    --text: #e9e7f0;
+    --muted: #918ca1;
+    --violet: #a68eff;
+    --violet-dim: #6d4aff;
+    --green: #4ade80;
+    --amber: #fbbf24;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: var(--violet); }
+
+  /* ---------- login ---------- */
+  #login {
+    min-height: 100vh; display: grid; place-items: center; padding: 2rem;
+  }
+  .login-card {
+    width: 100%; max-width: 22rem; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 14px; padding: 1.75rem;
+  }
+  .login-card h1 { margin: 0 0 .25rem; font-size: 1.25rem; }
+  .login-card p.sub { margin: 0 0 1.5rem; color: var(--muted); font-size: .875rem; }
+  .field { margin-bottom: .85rem; }
+  .field label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .3rem; }
+  .field input {
+    width: 100%; padding: .6rem .7rem; background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 9px;
+  }
+  .field input:focus { outline: 2px solid var(--violet-dim); outline-offset: -1px; }
+
+  .btn {
+    background: var(--violet-dim); border: 0; color: #fff; font-weight: 600;
+    padding: .6rem 1rem; border-radius: 9px; cursor: pointer;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.wide { width: 100%; }
+  .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); font-weight: 500; }
+  .btn.danger { background: transparent; border: 1px solid #5b2330; color: var(--red); font-weight: 500; }
+  .btn.sm { padding: .3rem .6rem; font-size: .8rem; border-radius: 7px; }
+
+  .err { color: var(--red); font-size: .82rem; margin-top: .6rem; min-height: 1.2em; }
+  .err.ok { color: var(--green); }
+  .switch { margin: .9rem 0 0; text-align: center; font-size: .82rem; }
+  .switch a { color: var(--muted); text-decoration: none; }
+  .switch a:hover { color: var(--violet); }
+
+  /* ---------- shell ---------- */
+  #app { display: none; grid-template-columns: 208px 1fr; min-height: 100vh; }
+  #app.on { display: grid; }
+  aside {
+    background: var(--panel); border-right: 1px solid var(--line);
+    padding: 1.1rem .8rem; display: flex; flex-direction: column; gap: 1.2rem;
+  }
+  .brand { display: flex; align-items: center; gap: .6rem; padding: 0 .4rem; }
+  .brand .mark {
+    width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--violet-dim), #c05bd8); font-weight: 800; font-size: .8rem;
+  }
+  .brand .eyebrow { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
+  .brand strong { font-size: .9rem; }
+  nav { display: flex; flex-direction: column; gap: 2px; }
+  nav a {
+    padding: .5rem .6rem; border-radius: 8px; text-decoration: none;
+    color: var(--muted); font-weight: 500; display: flex; justify-content: space-between; align-items: center;
+  }
+  nav a:hover { background: var(--panel-2); color: var(--text); }
+  nav a.on { background: var(--panel-2); color: var(--text); }
+  nav a .count {
+    font-size: .7rem; background: var(--violet-dim); color: #fff;
+    border-radius: 20px; padding: 0 .4rem; min-width: 1.15rem; text-align: center;
+  }
+  nav a .count.zero { display: none; }
+  .side-foot { margin-top: auto; padding: 0 .4rem; font-size: .78rem; color: var(--muted); }
+  .side-foot .who { color: var(--text); word-break: break-all; margin: .2rem 0 .7rem; }
+
+  main { padding: 1.5rem 1.75rem 4rem; overflow-x: hidden; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+  .head h2 { margin: 0; font-size: 1.3rem; letter-spacing: -.01em; }
+  .head .hint { color: var(--muted); font-size: .82rem; }
+
+  /* ---------- cards ---------- */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: .7rem; margin-bottom: 1.6rem; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .85rem .95rem; }
+  .card .k { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .card .v { font-size: 1.6rem; font-weight: 700; line-height: 1.25; margin-top: .15rem; }
+  .card .n { font-size: .75rem; color: var(--muted); }
+  .card.warn .v { color: var(--amber); }
+
+  /* ---------- tables ---------- */
+  .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  table { border-collapse: collapse; width: 100%; font-size: .84rem; }
+  th, td { text-align: left; padding: .6rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: var(--panel-2); }
+  td.actions { white-space: nowrap; text-align: right; }
+  td .title { font-weight: 600; }
+  td .sub { color: var(--muted); font-size: .78rem; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; color: var(--muted); }
+  .clip { display: block; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .badge {
+    display: inline-block; font-size: .7rem; font-weight: 600; padding: .1rem .45rem;
+    border-radius: 20px; border: 1px solid; white-space: nowrap;
+  }
+  .badge.ok { color: var(--green); border-color: #1f4b32; background: #10251a; }
+  .badge.warn { color: var(--amber); border-color: #4d3b12; background: #241d0c; }
+  .badge.bad { color: var(--red); border-color: #5b2330; background: #26121a; }
+  .badge.mute { color: var(--muted); border-color: var(--line); background: var(--panel-2); }
+
+  .toolbar { display: flex; gap: .5rem; margin-bottom: .8rem; flex-wrap: wrap; align-items: center; }
+  .toolbar input, .toolbar select {
+    padding: .4rem .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .empty { padding: 2rem; text-align: center; color: var(--muted); }
+  .flash {
+    position: fixed; right: 1.25rem; bottom: 1.25rem; background: var(--panel-2);
+    border: 1px solid var(--line); border-left: 3px solid var(--violet);
+    padding: .7rem .95rem; border-radius: 10px; max-width: 24rem; font-size: .85rem;
+    opacity: 0; transform: translateY(6px); transition: .18s; pointer-events: none;
+  }
+  .flash.on { opacity: 1; transform: none; }
+  .flash.bad { border-left-color: var(--red); }
+
+  details.chapters { margin-top: .4rem; }
+  details.chapters summary { cursor: pointer; color: var(--violet); font-size: .78rem; }
+  details.chapters pre {
+    white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 8px; padding: .7rem; margin: .5rem 0 0; max-height: 22rem; overflow: auto;
+    font-size: .8rem; line-height: 1.55;
+  }
+
+  @media (max-width: 720px) {
+    #app { grid-template-columns: 1fr; }
+    aside { flex-direction: row; align-items: center; overflow-x: auto; gap: .7rem; }
+    aside .side-foot { margin-top: 0; }
+    nav { flex-direction: row; }
+    main { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<section id="login">
+  <form class="login-card" id="loginForm">
+    <h1>Fanfic Studio</h1>
+    <p class="sub">Панель модерации</p>
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+    </div>
+    <div class="field" id="codeField" hidden>
+      <label for="code">Код из письма</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+    </div>
+    <div class="field" id="passField" hidden>
+      <label for="password">Пароль</label>
+      <input id="password" type="password" autocomplete="current-password">
+    </div>
+    <button class="btn wide" type="submit" id="loginBtn">Прислать код</button>
+    <div class="err" id="loginErr"></div>
+    <p class="switch"><a href="#" id="modeSwitch">Войти по паролю</a></p>
+  </form>
+</section>
+
+<div id="app">
+  <aside>
+    <div class="brand">
+      <div class="mark">FS</div>
+      <div>
+        <div class="eyebrow">Fanfic Studio</div>
+        <strong>Админка</strong>
+      </div>
+    </div>
+    <nav id="nav">
+      <a href="#dashboard" data-view="dashboard">Дашборд</a>
+      <a href="#fanfics"   data-view="fanfics">Фанфики</a>
+      <a href="#reports"   data-view="reports">Жалобы <span class="count zero" id="navReports">0</span></a>
+      <a href="#users"     data-view="users">Пользователи</a>
+      <a href="#audit"     data-view="audit">Журнал</a>
+    </nav>
+    <div class="side-foot">
+      <div>Вошли как</div>
+      <div class="who" id="who">—</div>
+      <button class="btn ghost sm" id="logout">Выйти</button>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<div class="flash" id="flash"></div>
+
+<script>
+'use strict';
+
+const SUPABASE_URL = 'https://acsfayobadovtdgpjope.supabase.co';
+// The anon key is a public identifier, not a secret — it already ships inside
+// the iOS binary. Everything this panel can do is decided by RLS against the
+// signed-in admin's JWT, never by this key.
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFjc2ZheW9iYWRvdnRkZ3Bqb3BlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY5ODU2NTEsImV4cCI6MjA5MjU2MTY1MX0.0OEurBOH0l4fpvEg5NvX3oF_nKf6ZyIOHxN60ZNT2jg';
+
+const SESSION_KEY = 'fs_admin_session';
+
+let session = null;      // { access_token, refresh_token, user }
+let cache = { authors: new Map() };
+
+/* ------------------------------------------------------------------ utils */
+
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function flash(msg, bad) {
+  const el = $('#flash');
+  el.textContent = msg;
+  el.classList.toggle('bad', !!bad);
+  el.classList.add('on');
+  clearTimeout(flash._t);
+  flash._t = setTimeout(() => el.classList.remove('on'), 3200);
+}
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit',
+                                     hour: '2-digit', minute: '2-digit' });
+}
+
+/* -------------------------------------------------------------- transport */
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({
+    apikey: ANON,
+    Authorization: 'Bearer ' + (session ? session.access_token : ANON),
+    'Content-Type': 'application/json',
+  }, opts.headers || {});
+
+  const res = await fetch(SUPABASE_URL + path, Object.assign({}, opts, { headers }));
+
+  if (res.status === 401 && session) {
+    // Access tokens live an hour; swap the refresh token for a new pair once
+    // and replay, rather than dumping the admin back on the login screen.
+    if (await refresh()) return api(path, opts);
+    signOut();
+    throw new Error('Сессия истекла, войдите снова');
+  }
+  if (!res.ok) {
+    let detail = await res.text();
+    try { const j = JSON.parse(detail); detail = j.message || j.error_description || j.msg || detail; } catch (_) {}
+    throw new Error(detail || ('HTTP ' + res.status));
+  }
+  if (res.status === 204) return null;
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+
+const rest = (q, opts) => api('/rest/v1/' + q, opts);
+const rpc = (fn, body) => api('/rest/v1/rpc/' + fn, { method: 'POST', body: JSON.stringify(body || {}) });
+
+async function refresh() {
+  if (!session || !session.refresh_token) return false;
+  try {
+    const res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      headers: { apikey: ANON, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: session.refresh_token }),
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    saveSession(data);
+    return true;
+  } catch (_) { return false; }
+}
+
+function saveSession(data) {
+  session = {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    user: data.user || (session && session.user),
+  };
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (_) {}
+}
+
+function signOut() {
+  session = null;
+  try { localStorage.removeItem(SESSION_KEY); } catch (_) {}
+  $('#app').classList.remove('on');
+  $('#login').style.display = 'grid';
+}
+
+/* ------------------------------------------------------------------ login */
+
+// Two ways in. The default is a one-time code by email, so no admin password
+// has to exist anywhere; password mode is there for whoever prefers to set one
+// in the Supabase dashboard.
+let mode = 'otp';       // 'otp' | 'password'
+let codeSent = false;
+
+function applyMode() {
+  const otp = mode === 'otp';
+  $('#codeField').hidden = !otp || !codeSent;
+  $('#passField').hidden = otp;
+  $('#password').required = !otp;
+  $('#loginBtn').textContent = otp ? (codeSent ? 'Войти' : 'Прислать код') : 'Войти';
+  $('#modeSwitch').textContent = otp ? 'Войти по паролю' : 'Войти по коду из почты';
+}
+
+$('#modeSwitch').addEventListener('click', (e) => {
+  e.preventDefault();
+  mode = mode === 'otp' ? 'password' : 'otp';
+  codeSent = false;
+  $('#loginErr').textContent = '';
+  $('#loginErr').classList.remove('ok');
+  applyMode();
+});
+
+$('#loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#loginBtn'), err = $('#loginErr');
+  const email = $('#email').value.trim();
+  btn.disabled = true;
+  err.textContent = '';
+  err.classList.remove('ok');
+
+  try {
+    if (mode === 'otp' && !codeSent) {
+      // create_user:false — the panel signs in existing people, it does not
+      // enrol new ones. A stray typo should fail, not mint an account.
+      const res = await fetch(SUPABASE_URL + '/auth/v1/otp', {
+        method: 'POST',
+        headers: { apikey: ANON, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, create_user: false }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error_description || data.msg || data.error || 'Не удалось отправить код');
+      codeSent = true;
+      applyMode();
+      err.classList.add('ok');
+      err.textContent = 'Код отправлен на ' + email;
+      $('#code').focus();
+      return;
+    }
+
+    let data;
+    if (mode === 'otp') {
+      const res = await fetch(SUPABASE_URL + '/auth/v1/verify', {
+        method: 'POST',
+        headers: { apikey: ANON, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, token: $('#code').value.trim(), type: 'email' }),
+      });
+      data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error_description || data.msg || 'Неверный или просроченный код');
+    } else {
+      const res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
+        method: 'POST',
+        headers: { apikey: ANON, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: $('#password').value }),
+      });
+      data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error_description || data.msg || 'Не удалось войти');
+    }
+
+    saveSession(data);
+    await start();
+  } catch (ex) {
+    err.classList.remove('ok');
+    err.textContent = ex.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+applyMode();
+
+$('#logout').addEventListener('click', signOut);
+
+/* ------------------------------------------------------------------- boot */
+
+async function start() {
+  // admin_stats() returns null for a signed-in user without the flag — that is
+  // the authorisation check, and it is enforced in the database, not here.
+  let stats;
+  try {
+    stats = await rpc('admin_stats');
+  } catch (ex) {
+    $('#loginErr').textContent = ex.message;
+    return;
+  }
+  if (!stats) {
+    $('#loginErr').textContent = 'У этой учётной записи нет прав администратора.';
+    signOut();
+    return;
+  }
+
+  $('#login').style.display = 'none';
+  $('#app').classList.add('on');
+  $('#who').textContent = (session.user && session.user.email) || '—';
+
+  await loadAuthors();
+  route();
+}
+
+async function loadAuthors() {
+  try {
+    const rows = await rest('author_profiles?select=id,display_name');
+    cache.authors = new Map(rows.map((r) => [r.id, r.display_name || 'Без имени']));
+  } catch (_) { /* names are cosmetic; the panel works without them */ }
+}
+
+const authorName = (id) => cache.authors.get(id) || '—';
+
+/* ----------------------------------------------------------------- router */
+
+window.addEventListener('hashchange', route);
+
+function route() {
+  if (!session) return;
+  const view = (location.hash.replace('#', '') || 'dashboard');
+  document.querySelectorAll('#nav a').forEach((a) =>
+    a.classList.toggle('on', a.dataset.view === view));
+  const fn = VIEWS[view] || VIEWS.dashboard;
+  $('#main').innerHTML = '<div class="empty">Загрузка…</div>';
+  fn().catch((ex) => {
+    $('#main').innerHTML = '<div class="empty">' + esc(ex.message) + '</div>';
+  });
+}
+
+function setHead(title, hint) {
+  return '<div class="head"><h2>' + esc(title) + '</h2>' +
+         (hint ? '<div class="hint">' + esc(hint) + '</div>' : '') + '</div>';
+}
+
+async function refreshReportBadge() {
+  try {
+    const s = await rpc('admin_stats');
+    const el = $('#navReports');
+    el.textContent = s.reports_pending;
+    el.classList.toggle('zero', !s.reports_pending);
+  } catch (_) {}
+}
+
+/* ------------------------------------------------------------------ views */
+
+const VIEWS = {};
+
+VIEWS.dashboard = async function () {
+  const s = await rpc('admin_stats');
+  const el = $('#navReports');
+  el.textContent = s.reports_pending;
+  el.classList.toggle('zero', !s.reports_pending);
+
+  const card = (k, v, n, warn) =>
+    '<div class="card' + (warn ? ' warn' : '') + '"><div class="k">' + esc(k) + '</div>' +
+    '<div class="v">' + esc(v) + '</div>' +
+    (n ? '<div class="n">' + esc(n) + '</div>' : '') + '</div>';
+
+  const audit = await rest('admin_audit?select=*&order=created_at.desc&limit=8');
+
+  $('#main').innerHTML =
+    setHead('Дашборд') +
+    '<div class="cards">' +
+      card('Пользователи', s.users, s.admins + ' с правами админа') +
+      card('Фанфики', s.fanfics, s.published + ' в каталоге') +
+      card('Скрыто', s.hidden, s.hidden ? 'Не видны читателям' : 'Ничего не скрыто', s.hidden > 0) +
+      card('Главы', s.chapters, 'Всего сгенерировано') +
+      card('Жалобы', s.reports_pending, s.reports_total + ' за всё время', s.reports_pending > 0) +
+      card('Покупки', s.purchases, s.chapters_sold + ' глав продано') +
+      card('Блокировки', s.blocks, 'Автор ↔ читатель') +
+    '</div>' +
+    '<div class="head"><h2 style="font-size:1rem">Последние действия</h2></div>' +
+    (audit.length ? auditTable(audit) : '<div class="wrap"><div class="empty">Действий пока не было.</div></div>');
+};
+
+function auditTable(rows) {
+  return '<div class="wrap"><table><thead><tr>' +
+    '<th>Когда</th><th>Кто</th><th>Действие</th><th>Объект</th><th>Детали</th>' +
+    '</tr></thead><tbody>' +
+    rows.map((r) =>
+      '<tr><td class="mono">' + esc(fmtDate(r.created_at)) + '</td>' +
+      '<td>' + esc(authorName(r.admin_id)) + '</td>' +
+      '<td><span class="badge mute">' + esc(r.action) + '</span></td>' +
+      '<td class="mono">' + esc(r.target_type) + ' #' + esc(r.target_id) + '</td>' +
+      '<td class="sub">' + esc(r.detail || '—') + '</td></tr>').join('') +
+    '</tbody></table></div>';
+}
+
+VIEWS.fanfics = async function () {
+  const rows = await rest('fanfics?select=*&order=created_at.desc&limit=200');
+
+  const state = (f) =>
+    f.is_hidden ? '<span class="badge bad">скрыт</span>'
+    : f.is_published ? '<span class="badge ok">в каталоге</span>'
+    : '<span class="badge mute">черновик</span>';
+
+  $('#main').innerHTML =
+    setHead('Фанфики', rows.length + ' последних') +
+    '<div class="toolbar">' +
+      '<input id="q" placeholder="Поиск по названию, фэндому, автору">' +
+      '<select id="filter">' +
+        '<option value="all">Все</option>' +
+        '<option value="live">Только в каталоге</option>' +
+        '<option value="hidden">Только скрытые</option>' +
+      '</select>' +
+    '</div>' +
+    '<div id="tbl"></div>';
+
+  function render() {
+    const q = $('#q').value.trim().toLowerCase();
+    const f = $('#filter').value;
+    const list = rows.filter((r) => {
+      if (f === 'live' && !(r.is_published && !r.is_hidden)) return false;
+      if (f === 'hidden' && !r.is_hidden) return false;
+      if (!q) return true;
+      return (r.title + ' ' + r.fandom + ' ' + authorName(r.author_id)).toLowerCase().includes(q);
+    });
+
+    $('#tbl').innerHTML = list.length ? (
+      '<div class="wrap"><table><thead><tr>' +
+      '<th>История</th><th>Автор</th><th>Статус</th><th>Создан</th><th></th>' +
+      '</tr></thead><tbody>' +
+      list.map((r) =>
+        '<tr data-id="' + r.id + '">' +
+        '<td><span class="title">' + esc(r.title) + '</span>' +
+        '<div class="sub">' + esc(r.fandom) + (r.initial_plot ? ' · <span class="clip">' + esc(r.initial_plot) + '</span>' : '') + '</div>' +
+        '<details class="chapters"><summary>Главы</summary><div class="body">—</div></details></td>' +
+        '<td>' + esc(authorName(r.author_id)) + '</td>' +
+        '<td>' + state(r) + '</td>' +
+        '<td class="mono">' + esc(fmtDate(r.created_at)) + '</td>' +
+        '<td class="actions">' +
+          (r.is_hidden
+            ? '<button class="btn ghost sm" data-act="show">Вернуть</button> '
+            : '<button class="btn ghost sm" data-act="hide">Скрыть</button> ') +
+          '<button class="btn danger sm" data-act="del">Удалить</button>' +
+        '</td></tr>').join('') +
+      '</tbody></table></div>'
+    ) : '<div class="wrap"><div class="empty">Ничего не найдено.</div></div>';
+  }
+
+  $('#q').addEventListener('input', render);
+  $('#filter').addEventListener('change', render);
+  render();
+
+  $('#tbl').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const tr = btn.closest('tr');
+    const id = Number(tr.dataset.id);
+    const row = rows.find((r) => r.id === id);
+    const act = btn.dataset.act;
+
+    try {
+      if (act === 'del') {
+        if (!confirm('Удалить «' + row.title + '» вместе со всеми главами? Это необратимо.')) return;
+        await rest('fanfics?id=eq.' + id, { method: 'DELETE' });
+        await audit('delete_fanfic', 'fanfic', id, row.title);
+        rows.splice(rows.indexOf(row), 1);
+        flash('Фанфик удалён');
+      } else {
+        const hide = act === 'hide';
+        await rest('fanfics?id=eq.' + id, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ is_hidden: hide }),
+        });
+        await audit(hide ? 'hide_fanfic' : 'unhide_fanfic', 'fanfic', id, row.title);
+        row.is_hidden = hide;
+        flash(hide ? 'Скрыт из каталога' : 'Возвращён в каталог');
+      }
+      render();
+    } catch (ex) {
+      flash(ex.message, true);
+    }
+  });
+
+  // Chapter text is heavy; fetch it only when a row is actually expanded.
+  $('#tbl').addEventListener('toggle', async (e) => {
+    const d = e.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.open) return;
+    const box = d.querySelector('.body');
+    if (box.dataset.loaded) return;
+    box.dataset.loaded = '1';
+    const id = d.closest('tr').dataset.id;
+    try {
+      const ch = await rest('chapters?fanfic_id=eq.' + id + '&select=chapter_index,title,content&order=chapter_index');
+      box.innerHTML = ch.length
+        ? ch.map((c) => '<pre>' + esc('— Глава ' + (c.chapter_index + 1) + (c.title ? ': ' + c.title : '') + '\n\n' + c.content) + '</pre>').join('')
+        : '<div class="sub">Глав нет.</div>';
+    } catch (ex) {
+      box.innerHTML = '<div class="sub">' + esc(ex.message) + '</div>';
+    }
+  }, true);
+};
+
+VIEWS.reports = async function () {
+  const rows = await rest('reports?select=*&order=created_at.desc&limit=200');
+  const ids = [...new Set(rows.map((r) => r.fanfic_id))];
+  let titles = new Map();
+  if (ids.length) {
+    const fics = await rest('fanfics?select=id,title,is_hidden&id=in.(' + ids.join(',') + ')');
+    titles = new Map(fics.map((f) => [f.id, f]));
+  }
+
+  const statusBadge = (s) =>
+    s === 'pending' ? '<span class="badge warn">ждёт разбора</span>'
+    : s === 'reviewed' ? '<span class="badge ok">разобрано</span>'
+    : '<span class="badge mute">отклонено</span>';
+
+  // Handlers hang off #pane, not #main: #main survives navigation, so listeners
+  // bound to it would stack up on every visit and fire an action twice over.
+  $('#main').innerHTML = setHead('Жалобы', rows.length + ' всего') + '<div id="pane"></div>';
+  $('#pane').innerHTML =
+    (rows.length ? (
+      '<div class="wrap"><table><thead><tr>' +
+      '<th>Когда</th><th>История</th><th>Причина</th><th>Статус</th><th></th>' +
+      '</tr></thead><tbody>' +
+      rows.map((r) => {
+        const f = titles.get(r.fanfic_id);
+        return '<tr data-id="' + r.id + '" data-fanfic="' + r.fanfic_id + '">' +
+          '<td class="mono">' + esc(fmtDate(r.created_at)) + '</td>' +
+          '<td><span class="title">' + esc(f ? f.title : '#' + r.fanfic_id) + '</span>' +
+          (f && f.is_hidden ? ' <span class="badge bad">скрыт</span>' : '') + '</td>' +
+          '<td><span class="badge mute">' + esc(r.reason) + '</span></td>' +
+          '<td>' + statusBadge(r.status) + '</td>' +
+          '<td class="actions">' +
+            (r.status === 'pending'
+              ? '<button class="btn ghost sm" data-act="hide">Скрыть историю</button> ' +
+                '<button class="btn ghost sm" data-act="dismiss">Отклонить</button>'
+              : '') +
+          '</td></tr>';
+      }).join('') +
+      '</tbody></table></div>'
+    ) : '<div class="wrap"><div class="empty">Жалоб нет.</div></div>');
+
+  $('#pane').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const tr = btn.closest('tr');
+    const id = Number(tr.dataset.id);
+    const fanficId = Number(tr.dataset.fanfic);
+    try {
+      if (btn.dataset.act === 'hide') {
+        await rest('fanfics?id=eq.' + fanficId, {
+          method: 'PATCH', headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ is_hidden: true }),
+        });
+        await rest('reports?id=eq.' + id, {
+          method: 'PATCH', headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ status: 'reviewed' }),
+        });
+        await audit('hide_fanfic', 'fanfic', fanficId, 'по жалобе #' + id);
+        flash('История скрыта, жалоба закрыта');
+      } else {
+        await rest('reports?id=eq.' + id, {
+          method: 'PATCH', headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ status: 'dismissed' }),
+        });
+        await audit('dismiss_report', 'report', id, '');
+        flash('Жалоба отклонена');
+      }
+      await refreshReportBadge();
+      route();
+    } catch (ex) {
+      flash(ex.message, true);
+    }
+  });
+};
+
+VIEWS.users = async function () {
+  const rows = await rest('profiles?select=*&order=created_at.desc&limit=200');
+  const fics = await rest('fanfics?select=author_id');
+  const counts = fics.reduce((m, f) => m.set(f.author_id, (m.get(f.author_id) || 0) + 1), new Map());
+
+  $('#main').innerHTML = setHead('Пользователи', rows.length + ' всего') + '<div id="pane"></div>';
+  $('#pane').innerHTML =
+    '<div class="wrap"><table><thead><tr>' +
+    '<th>Имя</th><th>ID</th><th>Баланс</th><th>Историй</th><th>Роль</th><th>Создан</th><th></th>' +
+    '</tr></thead><tbody>' +
+    rows.map((r) =>
+      '<tr data-id="' + esc(r.id) + '">' +
+      '<td><span class="title">' + esc(r.display_name || 'Без имени') + '</span>' +
+      (r.is_paid ? ' <span class="badge ok">платил</span>' : '') + '</td>' +
+      '<td class="mono"><span class="clip">' + esc(r.id) + '</span></td>' +
+      '<td><strong>' + esc(r.chapter_balance) + '</strong></td>' +
+      '<td>' + (counts.get(r.id) || 0) + '</td>' +
+      '<td>' + (r.is_admin ? '<span class="badge ok">админ</span>' : '<span class="badge mute">читатель</span>') + '</td>' +
+      '<td class="mono">' + esc(fmtDate(r.created_at)) + '</td>' +
+      '<td class="actions"><button class="btn ghost sm" data-act="balance">Баланс</button></td>' +
+      '</tr>').join('') +
+    '</tbody></table></div>';
+
+  $('#pane').addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-act="balance"]');
+    if (!btn) return;
+    const tr = btn.closest('tr');
+    const id = tr.dataset.id;
+    const current = tr.querySelector('td:nth-child(3) strong').textContent;
+    const next = prompt('Новый баланс глав:', current);
+    if (next === null) return;
+    const n = Number(next);
+    if (!Number.isInteger(n) || n < 0) { flash('Нужно целое неотрицательное число', true); return; }
+    try {
+      await rpc('admin_set_balance', { target_id: id, new_balance: n });
+      flash('Баланс обновлён');
+      route();
+    } catch (ex) {
+      flash(ex.message, true);
+    }
+  });
+};
+
+VIEWS.audit = async function () {
+  const rows = await rest('admin_audit?select=*&order=created_at.desc&limit=200');
+  $('#main').innerHTML =
+    setHead('Журнал действий', rows.length + ' записей') +
+    (rows.length ? auditTable(rows)
+                 : '<div class="wrap"><div class="empty">Записей пока нет.</div></div>');
+};
+
+/* ------------------------------------------------------------------ audit */
+
+async function audit(action, targetType, targetId, detail) {
+  try {
+    await rest('admin_audit', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        admin_id: session.user.id,
+        action, target_type: targetType,
+        target_id: String(targetId),
+        detail: detail || null,
+      }),
+    });
+  } catch (_) {
+    // A missing audit line must not make the moderation action itself look failed.
+  }
+}
+
+/* ------------------------------------------------------------------- init */
+
+(function () {
+  try {
+    const saved = localStorage.getItem(SESSION_KEY);
+    if (saved) { session = JSON.parse(saved); }
+  } catch (_) {}
+  if (session) {
+    start().catch(() => signOut());
+  }
+})();
+</script>
+</body>
+</html>
