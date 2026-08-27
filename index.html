@@ -168,8 +168,8 @@
       <input id="email" type="email" autocomplete="username" required>
     </div>
     <div class="field" id="codeField" hidden>
-      <label for="code">Код из письма</label>
-      <input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+      <label for="code">Код или ссылка из письма</label>
+      <input id="code" autocomplete="one-time-code" placeholder="12345678 или вставь ссылку целиком">
     </div>
     <div class="field" id="passField" hidden>
       <label for="password">Пароль</label>
@@ -308,6 +308,47 @@ function signOut() {
 
 /* ------------------------------------------------------------------ login */
 
+const PANEL_URL = location.origin + location.pathname;
+
+async function verifyPost(payload) {
+  const res = await fetch(SUPABASE_URL + '/auth/v1/verify', {
+    method: 'POST',
+    headers: { apikey: ANON, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error_description || data.msg || 'Неверная или просроченная ссылка');
+  return data;
+}
+
+/// Supabase's stock template mails a link rather than a bare code, so accept
+/// whatever the admin actually has to hand: the link itself, the URL it landed
+/// on after redirecting, or a six-digit code from a customised template.
+async function sessionFromInput(email, raw) {
+  const v = (raw || '').trim();
+  if (!v) throw new Error('Вставьте код или ссылку из письма');
+
+  if (/^https?:\/\//i.test(v)) {
+    let u;
+    try { u = new URL(v); } catch (_) { throw new Error('Не удалось разобрать ссылку'); }
+
+    // Already-redirected URL: the session is sitting in the fragment.
+    const frag = new URLSearchParams(u.hash.replace(/^#/, ''));
+    if (frag.get('access_token')) {
+      return { access_token: frag.get('access_token'),
+               refresh_token: frag.get('refresh_token') };
+    }
+    if (frag.get('error_description')) throw new Error(frag.get('error_description'));
+
+    // Untouched magic link: ?token=<hash>&type=magiclink
+    const hash = u.searchParams.get('token_hash') || u.searchParams.get('token');
+    if (!hash) throw new Error('В ссылке нет токена — вставьте её целиком');
+    return verifyPost({ token_hash: hash, type: u.searchParams.get('type') || 'magiclink' });
+  }
+
+  return verifyPost({ email, token: v, type: 'email' });
+}
+
 // Two ways in. The default is a one-time code by email, so no admin password
 // has to exist anywhere; password mode is there for whoever prefers to set one
 // in the Supabase dashboard.
@@ -344,7 +385,9 @@ $('#loginForm').addEventListener('submit', async (e) => {
     if (mode === 'otp' && !codeSent) {
       // create_user:false — the panel signs in existing people, it does not
       // enrol new ones. A stray typo should fail, not mint an account.
-      const res = await fetch(SUPABASE_URL + '/auth/v1/otp', {
+      // GoTrue takes redirect_to as a query parameter, not a body field.
+      const res = await fetch(
+        SUPABASE_URL + '/auth/v1/otp?redirect_to=' + encodeURIComponent(PANEL_URL), {
         method: 'POST',
         headers: { apikey: ANON, 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, create_user: false }),
@@ -361,13 +404,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
 
     let data;
     if (mode === 'otp') {
-      const res = await fetch(SUPABASE_URL + '/auth/v1/verify', {
-        method: 'POST',
-        headers: { apikey: ANON, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, token: $('#code').value.trim(), type: 'email' }),
-      });
-      data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error_description || data.msg || 'Неверный или просроченный код');
+      data = await sessionFromInput(email, $('#code').value);
     } else {
       const res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
         method: 'POST',
@@ -395,6 +432,14 @@ $('#logout').addEventListener('click', signOut);
 /* ------------------------------------------------------------------- boot */
 
 async function start() {
+  // A session recovered straight from a link fragment carries no user object.
+  if (session && !session.user) {
+    try {
+      session.user = await api('/auth/v1/user');
+      try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (_) {}
+    } catch (_) { /* start() surfaces the failure below */ }
+  }
+
   // admin_stats() returns null for a signed-in user without the flag — that is
   // the authorisation check, and it is enforced in the database, not here.
   let stats;
@@ -756,6 +801,15 @@ async function audit(action, targetType, targetId, detail) {
 /* ------------------------------------------------------------------- init */
 
 (function () {
+  const frag = new URLSearchParams(location.hash.replace(/^#/, ''));
+  if (frag.get('access_token')) {
+    saveSession({ access_token: frag.get('access_token'),
+                  refresh_token: frag.get('refresh_token') });
+    // Drop the tokens out of the address bar before anything can copy them.
+    history.replaceState(null, '', location.pathname + location.search);
+    start().catch((ex) => { $('#loginErr').textContent = ex.message; signOut(); });
+    return;
+  }
   try {
     const saved = localStorage.getItem(SESSION_KEY);
     if (saved) { session = JSON.parse(saved); }
